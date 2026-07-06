@@ -1,0 +1,33 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+
+# --- Environment / secrets (never commit real config) ---
+.env
+
+# --- Generated data: the database and Excel exports are build artifacts ---
+data/
+output/
+
+# --- Test / tooling caches ---
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# --- Editors / OS noise ---
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store

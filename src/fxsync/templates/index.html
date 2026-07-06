@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FX Rates Dashboard</title>
+<style>
+  /* Small hand-rolled stylesheet — no framework, no build step. */
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1a1d21; --muted: #6b7280;
+    --accent: #1f4e78; --border: #e5e7eb;
+    --fresh: #157347; --aging: #b45309; --stale: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  header {
+    background: var(--accent); color: #fff; padding: 1.1rem 1.5rem;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: .5rem;
+  }
+  header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+  .badge {
+    padding: .3rem .75rem; border-radius: 999px; font-size: .85rem;
+    background: #fff; font-weight: 600;
+  }
+  .badge.fresh  { color: var(--fresh); }
+  .badge.aging  { color: var(--aging); }
+  .badge.stale  { color: var(--stale); }
+  main {
+    max-width: 960px; margin: 1.5rem auto; padding: 0 1rem;
+    display: grid; gap: 1.5rem; grid-template-columns: 1fr;
+  }
+  @media (min-width: 760px) { main { grid-template-columns: 5fr 4fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 1.25rem;
+  }
+  .card h2 { margin: 0 0 .75rem; font-size: 1.05rem; }
+  .meta { color: var(--muted); font-size: .85rem; margin-bottom: .75rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  th.num { text-align: right; }
+  .table-wrap { max-height: 26rem; overflow-y: auto; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin: .6rem 0 .2rem; }
+  input, select, button {
+    width: 100%; padding: .55rem .6rem; font-size: 1rem;
+    border: 1px solid var(--border); border-radius: 8px; background: #fff;
+  }
+  button {
+    margin-top: 1rem; background: var(--accent); color: #fff;
+    border: none; font-weight: 600; cursor: pointer;
+  }
+  button:hover { filter: brightness(1.1); }
+  .result {
+    margin-top: 1rem; padding: .9rem; border-radius: 8px;
+    background: var(--bg); font-size: 1.15rem; font-weight: 600;
+    min-height: 3.1rem; display: flex; align-items: center;
+  }
+  .result.error { color: var(--stale); font-size: .95rem; font-weight: 500; }
+  .empty { grid-column: 1 / -1; text-align: center; padding: 3rem 1rem; }
+  .empty code { background: var(--bg); padding: .15rem .4rem; border-radius: 4px; }
+  footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 1rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>FX Rates Dashboard</h1>
+  {% if not empty_message %}
+  <span class="badge {{ freshness.status }}">&#9679; {{ freshness.label }}</span>
+  {% endif %}
+</header>
+
+<main>
+{% if empty_message %}
+  <div class="card empty">
+    <h2>No data yet</h2>
+    <p>{{ empty_message }}</p>
+    <p>Run <code>python -m fxsync sync</code> (live) or <code>python -m fxsync demo</code> (offline sample), then refresh.</p>
+  </div>
+{% else %}
+  <section class="card">
+    <h2>Latest rates &mdash; 1 {{ snapshot.base }} buys</h2>
+    <p class="meta">
+      Rate date: {{ snapshot.rate_date }} (ECB reference rates, business days only)
+      &middot; {{ rates|length }} currencies
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Currency</th><th class="num">Rate</th></tr></thead>
+        <tbody>
+        {% for code, rate in rates %}
+          <tr><td>{{ code }}</td><td class="num">{{ "%.4f"|format(rate) }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Convert any currency to any currency</h2>
+    <p class="meta">Cross-rates derived from the {{ snapshot.base }}-based table.</p>
+    <label for="amount">Amount</label>
+    <input id="amount" type="number" value="100" min="0" step="any">
+    <label for="from">From</label>
+    <select id="from">
+      {% for code, _ in rates %}
+      <option value="{{ code }}" {% if code == 'USD' %}selected{% endif %}>{{ code }}</option>
+      {% endfor %}
+    </select>
+    <label for="to">To</label>
+    <select id="to">
+      {% for code, _ in rates %}
+      <option value="{{ code }}" {% if code == 'SGD' %}selected{% endif %}>{{ code }}</option>
+      {% endfor %}
+    </select>
+    <button id="convert-btn" type="button">Convert</button>
+    <div id="result" class="result" aria-live="polite"></div>
+  </section>
+{% endif %}
+</main>
+
+<footer>
+  Data: European Central Bank via the free Frankfurter API &middot;
+  fxsync {{ '%s'|format('v1.0.0') }}
+</footer>
+
+<script>
+// Calls the app's own JSON API so the math stays in one place (Python),
+// and the same endpoint is usable by other tools (Excel, BI, curl).
+const btn = document.getElementById("convert-btn");
+if (btn) {
+  const resultBox = document.getElementById("result");
+
+  async function doConvert() {
+    const amount = document.getElementById("amount").value;
+    const from = document.getElementById("from").value;
+    const to = document.getElementById("to").value;
+    resultBox.className = "result";
+    resultBox.textContent = "Converting…";
+    try {
+      const resp = await fetch(
+        `/api/convert?amount=${encodeURIComponent(amount)}&from=${from}&to=${to}`
+      );
+      const data = await resp.json();
+      if (!resp.ok) {
+        resultBox.className = "result error";
+        resultBox.textContent = data.error || "Conversion failed.";
+        return;
+      }
+      const formatted = data.result.toLocaleString(undefined, {
+        minimumFractionDigits: 2, maximumFractionDigits: 4,
+      });
+      resultBox.textContent =
+        `${data.amount} ${data.from} = ${formatted} ${data.to}`;
+    } catch (err) {
+      resultBox.className = "result error";
+      resultBox.textContent = "Could not reach the server.";
+    }
+  }
+
+  btn.addEventListener("click", doConvert);
+  // Convert immediately on load so the page never looks empty.
+  doConvert();
+}
+</script>
+</body>
+</html>
