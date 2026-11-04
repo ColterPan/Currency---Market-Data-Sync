@@ -4,12 +4,22 @@ A small, production-shaped data pipeline that fixes a familiar problem: **Financ
 
 `fxsync` pulls the latest daily FX rates from a free public API into a SQLite database (idempotent upserts, freshness tracking), exports a clean Excel workbook for the pricing sheets, and serves a local web dashboard where you can browse the latest rates and convert **any currency to any currency**.
 
-| | |
-|---|---|
+|                       |                                                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
 | **Data source** | [Frankfurter API](https://frankfurter.dev) — European Central Bank daily reference rates, free, no API key |
-| **Storage** | SQLite (single file, zero setup) |
-| **Outputs** | Excel workbook (`openpyxl`) + Flask web dashboard + JSON API |
-| **Language** | Python 3.10+ with type hints |
+| **Storage**     | SQLite (single file, zero setup)                                                                           |
+| **Outputs**     | Excel workbook (`openpyxl`) + Flask web dashboard + JSON API                                             |
+| **Language**    | Python 3.10+ with type hints                                                                               |
+
+## Screenshots
+
+_From `python -m fxsync demo` (bundled sample rates, works offline), then `export` and `serve`._
+
+![Dashboard: latest rates and any-to-any conversion](docs/screenshots/fx-dashboard.png)
+*Dashboard: latest rates and any-to-any conversion*
+
+![Excel export for the pricing sheets](docs/screenshots/fx-excel.png)
+*Excel export for the pricing sheets*
 
 ## Quick start
 
@@ -48,12 +58,12 @@ pytest -v
 
 ## Commands
 
-| Command | What it does |
-|---|---|
-| `python -m fxsync sync` | Fetch the latest ECB rates from the API and upsert into SQLite. Exit code 1 on failure, so schedulers can alert. |
-| `python -m fxsync demo` | Seed the database from `sample_data/sample_rates.json` — lets you try everything offline. |
-| `python -m fxsync export` | Write the latest rates to `output/fx_rates.xlsx` (rates sheet + metadata/provenance sheet). |
-| `python -m fxsync serve` | Start the dashboard: live rates table, any-to-any converter, and a data-freshness badge. `--host/--port` supported. |
+| Command                     | What it does                                                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `python -m fxsync sync`   | Fetch the latest ECB rates from the API and upsert into SQLite. Exit code 1 on failure, so schedulers can alert.     |
+| `python -m fxsync demo`   | Seed the database from`sample_data/sample_rates.json` — lets you try everything offline.                          |
+| `python -m fxsync export` | Write the latest rates to`output/fx_rates.xlsx` (rates sheet + metadata/provenance sheet).                         |
+| `python -m fxsync serve`  | Start the dashboard: live rates table, any-to-any converter, and a data-freshness badge.`--host/--port` supported. |
 
 The dashboard also exposes a JSON API you can call from Excel, BI tools, or curl:
 
@@ -138,12 +148,12 @@ Key design decisions (more in [docs/architecture.md](docs/architecture.md)):
 
 ## Troubleshooting
 
-| Symptom | Fix |
-|---|---|
-| Dashboard says "No data yet" | Run `python -m fxsync sync` (or `demo`), then refresh. |
+| Symptom                          | Fix                                                                                                            |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Dashboard says "No data yet"     | Run`python -m fxsync sync` (or `demo`), then refresh.                                                      |
 | `sync` fails with an API error | Check your internet connection; the client retries 3× with backoff. The command exits 1 so schedulers notice. |
-| Rates look ~2 days old on Monday | Expected — the ECB doesn't publish on weekends. The badge thresholds account for this. |
-| `ModuleNotFoundError: fxsync` | Activate the venv and re-run `pip install -e ".[dev]"`. |
+| Rates look ~2 days old on Monday | Expected — the ECB doesn't publish on weekends. The badge thresholds account for this.                        |
+| `ModuleNotFoundError: fxsync`  | Activate the venv and re-run`pip install -e ".[dev]"`.                                                       |
 
 ## License
 
